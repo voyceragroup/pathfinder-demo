@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>PathFinder | Access</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f3f6f8;color:#193344;font:15px system-ui,sans-serif}
+.box{background:white;border:1px solid #dbe5e8;border-radius:14px;padding:28px;width:min(380px,90vw)}
+h1{font-size:20px;margin:0 0 6px}p{color:#637c85;line-height:1.5;margin:0 0 16px}
+input{width:100%;padding:10px;border:1px solid #c4d4d9;border-radius:8px;font:inherit;box-sizing:border-box}
+button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#087f80;color:white;font:inherit;cursor:pointer}
+button:disabled{opacity:.6}
+#err{color:#905718;min-height:1.4em;margin-top:10px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>PathFinder demo</h1>
+  <p>Enter the passphrase you were given to open this workspace.</p>
+  <form id="f" autocomplete="off">
+    <input id="pw" type="password" placeholder="Passphrase" required autofocus>
+    <button id="go" type="submit">Open</button>
+    <div id="err"></div>
+  </form>
+</div>
+<script>
+(function () {
+  var enc = new TextEncoder();
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+
+  async function decrypt(pass, p) {
+    var base = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64(p.salt), iterations: p.iters, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(p.iv) }, key, b64(p.ct));
+    return new TextDecoder().decode(plain);
+  }
+
+  document.getElementById('f').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = document.getElementById('go'), err = document.getElementById('err');
+    btn.disabled = true; err.textContent = '';
+    try {
+      var res = await fetch('payload.json', { cache: 'no-store' });
+      var payload = await res.json();
+      var html = await decrypt(document.getElementById('pw').value, payload);
+      document.open(); document.write(html); document.close();
+    } catch (ex) {
+      err.textContent = 'Wrong passphrase. Please try again.';
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
